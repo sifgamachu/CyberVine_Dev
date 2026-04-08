@@ -1,0 +1,3280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CyberVine — Protect Your Children Online | Family Cybersecurity</title>
+<meta name="description" content="Protect children of all ages from online threats. DNS filtering, content blocking, per-child profiles for ages 2-18. One session. $399.">
+<meta name="theme-color" content="#03060A">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #03060A; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo
+} = React;
+
+// ── Hooks ──
+function useInView(threshold = 0.12) {
+  const ref = useRef(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        setInView(true);
+        obs.disconnect();
+      }
+    }, {
+      threshold
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [threshold]);
+  return [ref, inView];
+}
+function useWindowSize() {
+  const [w, setW] = useState(typeof window !== "undefined" ? window.innerWidth : 1200);
+  useEffect(() => {
+    const h = () => setW(window.innerWidth);
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, []);
+  return w;
+}
+
+// ── Components ──
+function AnimCounter({
+  end,
+  suffix = "",
+  duration = 2200
+}) {
+  const [ref, inView] = useInView(0.2);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!inView) return;
+    let c = 0;
+    const step = end / (duration / 16);
+    const timer = setInterval(() => {
+      c += step;
+      if (c >= end) {
+        setCount(end);
+        clearInterval(timer);
+      } else setCount(Math.floor(c));
+    }, 16);
+    return () => clearInterval(timer);
+  }, [inView, end, duration]);
+  return /*#__PURE__*/React.createElement("span", {
+    ref: ref
+  }, count.toLocaleString(), suffix);
+}
+function Reveal({
+  children,
+  delay = 0,
+  direction = "up",
+  style = {}
+}) {
+  const [ref, inView] = useInView(0.08);
+  const t = {
+    up: "translateY(40px)",
+    left: "translateX(40px)",
+    right: "translateX(-40px)",
+    scale: "scale(0.95)",
+    none: "none"
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    ref: ref,
+    style: {
+      ...style,
+      opacity: inView ? 1 : 0,
+      transform: inView ? "none" : t[direction] || t.up,
+      transition: `opacity 0.8s cubic-bezier(0.16,1,0.3,1) ${delay}s, transform 0.8s cubic-bezier(0.16,1,0.3,1) ${delay}s`
+    }
+  }, children);
+}
+function ParticleCanvas() {
+  const canvasRef = useRef(null);
+  const mouse = useRef({
+    x: -1000,
+    y: -1000
+  });
+  const animRef = useRef(null);
+  const particles = useRef([]);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let w = canvas.width = window.innerWidth,
+      h = canvas.height = window.innerHeight;
+    const COUNT = window.innerWidth < 768 ? 25 : 50;
+    particles.current = Array.from({
+      length: COUNT
+    }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      r: Math.random() * 1.5 + 0.5
+    }));
+    const handleMove = e => {
+      mouse.current = {
+        x: e.clientX,
+        y: e.clientY
+      };
+    };
+    const handleResize = () => {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    };
+    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("resize", handleResize);
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      const pts = particles.current;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+        const dx = p.x - mouse.current.x,
+          dy = p.y - mouse.current.y,
+          dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 150) {
+          p.x += dx * 0.01;
+          p.y += dy * 0.01;
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0,200,150,0.25)";
+        ctx.fill();
+        for (let j = i + 1; j < pts.length; j++) {
+          const p2 = pts[j],
+            d = Math.hypot(p.x - p2.x, p.y - p2.y);
+          if (d < 120) {
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.strokeStyle = `rgba(0,200,150,${0.05 * (1 - d / 120)})`;
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
+          }
+        }
+      }
+      animRef.current = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => {
+      cancelAnimationFrame(animRef.current);
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+  return /*#__PURE__*/React.createElement("canvas", {
+    ref: canvasRef,
+    style: {
+      position: "fixed",
+      top: 0,
+      left: 0,
+      width: "100%",
+      height: "100%",
+      pointerEvents: "none",
+      zIndex: 0
+    }
+  });
+}
+function ScrollProgress() {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    const h = () => {
+      const t = document.documentElement.scrollHeight - window.innerHeight;
+      setP(t > 0 ? window.scrollY / t * 100 : 0);
+    };
+    window.addEventListener("scroll", h, {
+      passive: true
+    });
+    return () => window.removeEventListener("scroll", h);
+  }, []);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      top: 0,
+      left: 0,
+      width: "100%",
+      height: 3,
+      zIndex: 200,
+      background: "rgba(255,255,255,0.03)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: "100%",
+      width: `${p}%`,
+      background: "linear-gradient(90deg, #00C896, #00E5B0)",
+      transition: "width 0.1s linear",
+      boxShadow: "0 0 10px rgba(0,200,150,0.5)"
+    }
+  }));
+}
+function Typewriter({
+  texts,
+  speed = 50,
+  pause = 2500
+}) {
+  const [display, setDisplay] = useState("");
+  const [ti, setTi] = useState(0);
+  const [ci, setCi] = useState(0);
+  const [del, setDel] = useState(false);
+  useEffect(() => {
+    const cur = texts[ti];
+    const timeout = setTimeout(() => {
+      if (!del) {
+        setDisplay(cur.substring(0, ci + 1));
+        setCi(c => c + 1);
+        if (ci + 1 === cur.length) setTimeout(() => setDel(true), pause);
+      } else {
+        setDisplay(cur.substring(0, ci - 1));
+        setCi(c => c - 1);
+        if (ci <= 1) {
+          setDel(false);
+          setTi(i => (i + 1) % texts.length);
+        }
+      }
+    }, del ? speed / 2 : speed);
+    return () => clearTimeout(timeout);
+  }, [ci, del, ti, texts, speed, pause]);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, display, /*#__PURE__*/React.createElement("span", {
+    style: {
+      animation: "blink 1s step-end infinite",
+      color: "#00C896"
+    }
+  }, "|"));
+}
+
+// ── SINCE YOU OPENED THIS PAGE ──
+function SinceYouOpened() {
+  const [elapsed, setElapsed] = useState(0);
+  const [exposed, setExposed] = useState(0);
+  const startTime = useRef(Date.now());
+  const RATE = 0.97;
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const secs = (Date.now() - startTime.current) / 1000;
+      setElapsed(Math.floor(secs));
+      setExposed(Math.floor(secs * RATE));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const dots = Math.min(exposed, 200);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "linear-gradient(160deg, rgba(255,77,77,0.03), rgba(255,40,40,0.01))",
+      border: "1px solid rgba(255,77,77,0.1)",
+      borderRadius: 18,
+      padding: "clamp(28px, 5vw, 48px)",
+      position: "relative",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 1,
+      background: "linear-gradient(90deg, transparent, rgba(255,77,77,0.3), transparent)",
+      backgroundSize: "200% 100%",
+      animation: "shimmer 3s linear infinite"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 20
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      background: "#FF4D4D",
+      animation: "pulse 1.5s infinite",
+      boxShadow: "0 0 10px rgba(255,77,77,0.6)"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: "clamp(8px, 1.5vw, 10px)",
+      color: "#FF4D4D",
+      letterSpacing: "0.14em"
+    }
+  }, "SINCE YOU OPENED THIS PAGE")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "baseline",
+      gap: 12,
+      flexWrap: "wrap",
+      marginBottom: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(52px, 12vw, 96px)",
+      fontWeight: 900,
+      color: "#FF4D4D",
+      lineHeight: 1,
+      letterSpacing: "-0.04em",
+      textShadow: "0 0 60px rgba(255,77,77,0.3)"
+    }
+  }, exposed.toLocaleString()), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(16px, 3vw, 24px)",
+      fontWeight: 600,
+      color: "rgba(255,255,255,0.6)",
+      lineHeight: 1.3
+    }
+  }, "children were exposed", /*#__PURE__*/React.createElement("br", null), "to harmful content")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 2,
+      marginTop: 20,
+      marginBottom: 16,
+      maxHeight: 120,
+      overflow: "hidden"
+    }
+  }, Array.from({
+    length: dots
+  }).map((_, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      background: i < dots * 0.85 ? "rgba(255,77,77,0.5)" : "rgba(255,77,77,0.2)",
+      animation: "fadeSlideIn 0.3s ease-out",
+      boxShadow: i === dots - 1 ? "0 0 6px rgba(255,77,77,0.6)" : "none"
+    }
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: "clamp(9px, 1.3vw, 10px)",
+      color: "rgba(255,255,255,0.12)",
+      letterSpacing: "0.08em"
+    }
+  }, "Each dot = 1 child \xB7 Based on published U.S. exposure rates \xB7 ", Math.floor(elapsed / 60), "m ", elapsed % 60, "s elapsed"));
+}
+
+// ── THREAT FEED ──
+function ThreatFeed({
+  compact = false
+}) {
+  const threats = useMemo(() => [{
+    domain: "xvideos.com",
+    action: "BLOCKED"
+  }, {
+    domain: "free-robux-hack.xyz",
+    action: "BLOCKED"
+  }, {
+    domain: "roblox-vbucks.com",
+    action: "BLOCKED"
+  }, {
+    domain: "khanacademy.org",
+    action: "ALLOWED"
+  }, {
+    domain: "phishing-paypal.ru",
+    action: "BLOCKED"
+  }, {
+    domain: "pbskids.org",
+    action: "ALLOWED"
+  }, {
+    domain: "pornhub.com",
+    action: "BLOCKED"
+  }, {
+    domain: "fortnite-free-skins.com",
+    action: "BLOCKED"
+  }, {
+    domain: "abcmouse.com",
+    action: "ALLOWED"
+  }, {
+    domain: "gambling-slots.net",
+    action: "BLOCKED"
+  }, {
+    domain: "instagram-hack.xyz",
+    action: "BLOCKED"
+  }, {
+    domain: "starfall.com",
+    action: "ALLOWED"
+  }, {
+    domain: "sexy-chat-teens.com",
+    action: "BLOCKED"
+  }, {
+    domain: "coolmathgames.com",
+    action: "ALLOWED"
+  }, {
+    domain: "omegle-kids.net",
+    action: "BLOCKED"
+  }, {
+    domain: "scratch.mit.edu",
+    action: "ALLOWED"
+  }], []);
+  const [feed, setFeed] = useState([]);
+  const ref = useRef(0);
+  useEffect(() => {
+    const iv = setInterval(() => {
+      const t = threats[ref.current % threats.length];
+      ref.current++;
+      setFeed(prev => [{
+        ...t,
+        id: Date.now() + Math.random()
+      }, ...prev].slice(0, compact ? 5 : 8));
+    }, 1800);
+    return () => clearInterval(iv);
+  }, [threats, compact]);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(0,0,0,0.5)",
+      border: "1px solid rgba(0,200,150,0.08)",
+      borderRadius: 14,
+      padding: compact ? "16px" : "20px 22px",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 7,
+      height: 7,
+      borderRadius: "50%",
+      background: "#00C896",
+      animation: "pulse 1.5s infinite",
+      boxShadow: "0 0 8px rgba(0,200,150,0.6)"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.12em"
+    }
+  }, "LIVE DNS FILTER")), feed.map((t, i) => /*#__PURE__*/React.createElement("div", {
+    key: t.id,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      padding: "8px 10px",
+      marginBottom: 3,
+      borderRadius: 6,
+      background: t.action === "BLOCKED" ? "rgba(255,77,77,0.04)" : "rgba(0,200,150,0.04)",
+      borderLeft: `2px solid ${t.action === "BLOCKED" ? "rgba(255,77,77,0.4)" : "rgba(0,200,150,0.4)"}`,
+      opacity: 1 - i * 0.1,
+      animation: "fadeSlideIn 0.4s ease-out"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: compact ? 10 : 11,
+      color: "rgba(255,255,255,0.5)",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      flex: 1,
+      marginRight: 8
+    }
+  }, t.domain), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      fontWeight: 700,
+      color: t.action === "BLOCKED" ? "#FF4D4D" : "#00C896",
+      letterSpacing: "0.05em",
+      flexShrink: 0
+    }
+  }, t.action))));
+}
+
+// ── BEFORE / AFTER ──
+function BeforeAfter() {
+  const [pos, setPos] = useState(50);
+  const sliderRef = useRef(null);
+  const dragging = useRef(false);
+  const handleMove = useCallback(clientX => {
+    if (!sliderRef.current || !dragging.current) return;
+    const rect = sliderRef.current.getBoundingClientRect();
+    setPos(Math.max(5, Math.min(95, (clientX - rect.left) / rect.width * 100)));
+  }, []);
+  useEffect(() => {
+    const mm = e => handleMove(e.clientX);
+    const tm = e => handleMove(e.touches[0].clientX);
+    const up = () => {
+      dragging.current = false;
+    };
+    window.addEventListener("mousemove", mm);
+    window.addEventListener("touchmove", tm, {
+      passive: false
+    });
+    window.addEventListener("mouseup", up);
+    window.addEventListener("touchend", up);
+    return () => {
+      window.removeEventListener("mousemove", mm);
+      window.removeEventListener("touchmove", tm);
+      window.removeEventListener("mouseup", up);
+      window.removeEventListener("touchend", up);
+    };
+  }, [handleMove]);
+  const rows = [{
+    label: "DNS Filtering",
+    bad: "NONE",
+    good: "ACTIVE"
+  }, {
+    label: "Adult Content",
+    bad: "ACCESSIBLE",
+    good: "BLOCKED"
+  }, {
+    label: "Predator Sites",
+    bad: "ACCESSIBLE",
+    good: "BLOCKED"
+  }, {
+    label: "Parental Controls",
+    bad: "DISABLED",
+    good: "PER-CHILD"
+  }, {
+    label: "YouTube/Apps",
+    bad: "UNRESTRICTED",
+    good: "SAFE MODE"
+  }, {
+    label: "Network Security",
+    bad: "DEFAULT",
+    good: "HARDENED"
+  }];
+  return /*#__PURE__*/React.createElement("div", {
+    ref: sliderRef,
+    onMouseDown: () => {
+      dragging.current = true;
+    },
+    onTouchStart: () => {
+      dragging.current = true;
+    },
+    style: {
+      position: "relative",
+      width: "100%",
+      height: "clamp(320px, 50vw, 400px)",
+      borderRadius: 16,
+      overflow: "hidden",
+      cursor: "ew-resize",
+      userSelect: "none",
+      border: "1px solid rgba(255,255,255,0.06)",
+      touchAction: "none"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      inset: 0,
+      background: "linear-gradient(135deg, #1a0a0a, #0D0408)",
+      padding: "clamp(20px, 4vw, 36px) clamp(16px, 3vw, 32px)",
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "space-between"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      background: "#FF4D4D"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: "clamp(8px, 1.5vw, 10px)",
+      color: "#FF4D4D",
+      letterSpacing: "0.12em"
+    }
+  }, "UNPROTECTED HOME")), rows.map((r, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      padding: "8px 0",
+      borderBottom: "1px solid rgba(255,77,77,0.06)"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: "clamp(11px, 1.8vw, 13px)",
+      color: "rgba(255,255,255,0.4)"
+    }
+  }, r.label), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: "clamp(9px, 1.5vw, 11px)",
+      color: "#FF4D4D",
+      fontWeight: 700
+    }
+  }, r.bad)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "rgba(255,77,77,0.3)",
+      letterSpacing: "0.1em"
+    }
+  }, "CHILD SAFETY: NONE \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2591\u2591")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      inset: 0,
+      background: "linear-gradient(135deg, #040D0A, #06120E)",
+      padding: "clamp(20px, 4vw, 36px) clamp(16px, 3vw, 32px)",
+      clipPath: `inset(0 0 0 ${pos}%)`,
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "space-between"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      background: "#00C896",
+      boxShadow: "0 0 8px rgba(0,200,150,0.5)"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: "clamp(8px, 1.5vw, 10px)",
+      color: "#00C896",
+      letterSpacing: "0.12em"
+    }
+  }, "CYBERVINE PROTECTED")), rows.map((r, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      padding: "8px 0",
+      borderBottom: "1px solid rgba(0,200,150,0.06)"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: "clamp(11px, 1.8vw, 13px)",
+      color: "rgba(255,255,255,0.5)"
+    }
+  }, r.label), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: "clamp(9px, 1.5vw, 11px)",
+      color: "#00C896",
+      fontWeight: 700
+    }
+  }, r.good)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "rgba(0,200,150,0.3)",
+      letterSpacing: "0.1em"
+    }
+  }, "CHILD SAFETY: MAX \u2588\u2588\u2591\u2591\u2591\u2591\u2591\u2591\u2591\u2591")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: `${pos}%`,
+      transform: "translateX(-50%)",
+      width: 3,
+      background: "rgba(255,255,255,0.4)",
+      zIndex: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      transform: "translate(-50%, -50%)",
+      width: 36,
+      height: 36,
+      borderRadius: "50%",
+      background: "#fff",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      boxShadow: "0 4px 20px rgba(0,0,0,0.5)"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: "#04080D"
+    }
+  }, "\u27F7"))));
+}
+
+// ── LOGO ──
+function Logo({
+  size = 40,
+  showText = true
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("svg", {
+    width: size,
+    height: size,
+    viewBox: "0 0 100 100",
+    fill: "none"
+  }, /*#__PURE__*/React.createElement("path", {
+    d: "M50 5L12 22V48C12 72 28 92 50 100C72 92 88 72 88 48V22L50 5Z",
+    fill: "#0B1D26",
+    stroke: "#00C896",
+    strokeWidth: "2.5"
+  }, /*#__PURE__*/React.createElement("animate", {
+    attributeName: "stroke-opacity",
+    values: "0.5;1;0.5",
+    dur: "3s",
+    repeatCount: "indefinite"
+  })), /*#__PURE__*/React.createElement("path", {
+    d: "M50 12L18 27V48C18 68 32 86 50 93C68 86 82 68 82 48V27L50 12Z",
+    fill: "#0F2A36"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M50 88C50 88 48 70 42 60C36 50 30 48 30 48",
+    stroke: "#00C896",
+    strokeWidth: "3",
+    strokeLinecap: "round",
+    fill: "none"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M42 60C42 60 46 52 54 48C62 44 68 46 68 46",
+    stroke: "#00C896",
+    strokeWidth: "2.5",
+    strokeLinecap: "round",
+    fill: "none"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M54 48C54 48 50 40 44 34C38 28 34 28 34 28",
+    stroke: "#00C896",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    fill: "none"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M44 34C44 34 48 28 56 26C64 24 66 26 66 26",
+    stroke: "#00C896",
+    strokeWidth: "1.8",
+    strokeLinecap: "round",
+    fill: "none"
+  }), /*#__PURE__*/React.createElement("ellipse", {
+    cx: "30",
+    cy: "47",
+    rx: "5",
+    ry: "3",
+    transform: "rotate(-30 30 47)",
+    fill: "#00C896",
+    opacity: "0.7"
+  }), /*#__PURE__*/React.createElement("ellipse", {
+    cx: "68",
+    cy: "45",
+    rx: "5",
+    ry: "3",
+    transform: "rotate(25 68 45)",
+    fill: "#00C896",
+    opacity: "0.6"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "42",
+    cy: "60",
+    r: "3",
+    fill: "#00A67E"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "54",
+    cy: "48",
+    r: "2.5",
+    fill: "#00A67E"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "44",
+    cy: "34",
+    r: "2",
+    fill: "#00A67E"
+  })), showText && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: size * 0.55,
+      fontWeight: 700,
+      letterSpacing: "-0.03em",
+      color: "#fff"
+    }
+  }, "cyber", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#00C896"
+    }
+  }, "vine")));
+}
+
+// ═══════════════════════════════════════════════════════
+// MAIN
+// ═══════════════════════════════════════════════════════
+function CyberVineUltimate() {
+  const [showModal, setShowModal] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    children: "",
+    ages: "",
+    session: "",
+    concern: ""
+  });
+  const updateForm = (field, value) => setFormData(prev => ({
+    ...prev,
+    [field]: value
+  }));
+  const handleSubmit = async () => {
+    if (!formData.name || !formData.email || !formData.phone) return;
+    setSubmitting(true);
+    try {
+      await fetch("https://formspree.io/f/xnjblzww", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({
+          "Full Name": formData.name,
+          "Email": formData.email,
+          "Phone": formData.phone,
+          "Number of Children": formData.children,
+          "Children Ages": formData.ages,
+          "Session Type": formData.session,
+          "Primary Concern": formData.concern
+        })
+      });
+      setSubmitted(true);
+    } catch (e) {
+      alert("Something went wrong. Please email protect@cybervine.ai directly.");
+    }
+    setSubmitting(false);
+  };
+  const [scrollY, setScrollY] = useState(0);
+  const [faqOpen, setFaqOpen] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const W = useWindowSize();
+  const isMobile = W < 768;
+  const isTablet = W < 1024;
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.href = "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap";
+    link.rel = "stylesheet";
+    document.head.appendChild(link);
+  }, []);
+  useEffect(() => {
+    const h = () => setScrollY(window.scrollY);
+    window.addEventListener("scroll", h, {
+      passive: true
+    });
+    return () => window.removeEventListener("scroll", h);
+  }, []);
+  const px = isMobile ? "20px" : isTablet ? "32px" : "48px";
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: "#03060A",
+      color: "#C8D5D0",
+      fontFamily: "var(--body)",
+      overflowX: "hidden",
+      position: "relative",
+      "--heading": "'Outfit', sans-serif",
+      "--body": "'DM Sans', sans-serif",
+      "--mono": "'JetBrains Mono', monospace"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      pointerEvents: "none",
+      zIndex: 999,
+      opacity: 0.025,
+      mixBlendMode: "overlay",
+      backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+      backgroundRepeat: "repeat",
+      backgroundSize: "128px"
+    }
+  }), !isMobile && /*#__PURE__*/React.createElement(ParticleCanvas, null), /*#__PURE__*/React.createElement(ScrollProgress, null), /*#__PURE__*/React.createElement("style", null, `
+        * { box-sizing: border-box; margin: 0; }
+        ::selection { background: #00C896; color: #03060A; }
+        html { scroll-behavior: smooth; }
+        @keyframes pulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+        @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+        @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+        @keyframes scanDown { 0% { top: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 0.6; } 100% { top: 100%; opacity: 0; } }
+        @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .cta-btn { transition: all 0.3s ease; position: relative; overflow: hidden; }
+        .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(0,200,150,0.35) !important; }
+        .hover-lift { transition: all 0.35s cubic-bezier(0.16,1,0.3,1); }
+        .hover-lift:hover { transform: translateY(-4px); }
+        a { transition: color 0.3s; }
+      `), /*#__PURE__*/React.createElement("nav", {
+    style: {
+      position: "fixed",
+      top: 3,
+      left: 0,
+      right: 0,
+      zIndex: 100,
+      background: scrollY > 80 ? "rgba(3,6,10,0.94)" : "transparent",
+      backdropFilter: scrollY > 80 ? "blur(24px)" : "none",
+      borderBottom: scrollY > 80 ? "1px solid rgba(255,255,255,0.04)" : "none",
+      transition: "all 0.5s ease"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1200,
+      margin: "0 auto",
+      padding: `0 ${px}`,
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      height: 66
+    }
+  }, /*#__PURE__*/React.createElement(Logo, {
+    size: isMobile ? 28 : 32
+  }), isMobile ? /*#__PURE__*/React.createElement("button", {
+    onClick: () => setMenuOpen(!menuOpen),
+    style: {
+      background: "none",
+      border: "none",
+      color: "#fff",
+      fontSize: 24,
+      cursor: "pointer",
+      padding: 8
+    }
+  }, menuOpen ? "✕" : "☰") : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 32,
+      alignItems: "center"
+    }
+  }, ["The Threat", "Protection", "Pricing", "Web Development", "FAQ"].map(item => /*#__PURE__*/React.createElement("a", {
+    key: item,
+    href: `#${item.toLowerCase().replace(/\s/g, "-")}`,
+    style: {
+      color: item === "Web Development" ? "#00C896" : "rgba(255,255,255,0.35)",
+      textDecoration: "none",
+      fontSize: 13,
+      fontWeight: item === "Web Development" ? 600 : 500,
+      position: "relative"
+    }
+  }, item, item === "Web Development" && /*#__PURE__*/React.createElement("span", {
+    style: {
+      position: "absolute",
+      top: -8,
+      right: -4,
+      fontFamily: "var(--mono)",
+      fontSize: 7,
+      background: "#00C896",
+      color: "#03060A",
+      padding: "1px 4px",
+      borderRadius: 3,
+      fontWeight: 700,
+      letterSpacing: "0.05em"
+    }
+  }, "NEW"))), /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    onClick: () => setShowModal(true),
+    style: {
+      background: "#00C896",
+      color: "#03060A",
+      border: "none",
+      borderRadius: 8,
+      padding: "9px 22px",
+      fontSize: 13,
+      fontFamily: "var(--heading)",
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, "Get Protected"))), isMobile && menuOpen && /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(3,6,10,0.98)",
+      padding: "16px 20px 24px",
+      borderBottom: "1px solid rgba(255,255,255,0.06)"
+    }
+  }, ["The Threat", "Protection", "Pricing", "Web Development", "FAQ"].map(item => /*#__PURE__*/React.createElement("a", {
+    key: item,
+    href: `#${item.toLowerCase().replace(/\s/g, "-")}`,
+    onClick: () => setMenuOpen(false),
+    style: {
+      display: "block",
+      color: item === "Web Development" ? "#00C896" : "rgba(255,255,255,0.5)",
+      textDecoration: "none",
+      fontSize: 16,
+      padding: "12px 0",
+      borderBottom: "1px solid rgba(255,255,255,0.04)",
+      fontWeight: item === "Web Development" ? 600 : 400
+    }
+  }, item, item === "Web Development" ? " ✦" : "")), /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    onClick: () => {
+      setShowModal(true);
+      setMenuOpen(false);
+    },
+    style: {
+      width: "100%",
+      marginTop: 16,
+      background: "#00C896",
+      color: "#03060A",
+      border: "none",
+      borderRadius: 10,
+      padding: "14px",
+      fontSize: 15,
+      fontFamily: "var(--heading)",
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, "Get Protected"))), /*#__PURE__*/React.createElement("section", {
+    style: {
+      minHeight: isMobile ? "auto" : "100vh",
+      display: "flex",
+      alignItems: "center",
+      position: "relative",
+      padding: `${isMobile ? "110px" : "130px"} ${px} ${isMobile ? "60px" : "100px"}`,
+      zIndex: 2
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: -100,
+      right: -150,
+      width: isMobile ? 300 : 600,
+      height: isMobile ? 300 : 600,
+      background: "radial-gradient(circle, rgba(0,200,150,0.06), transparent 70%)",
+      borderRadius: "50%",
+      filter: "blur(40px)",
+      pointerEvents: "none"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1200,
+      margin: "0 auto",
+      width: "100%"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "1.1fr 0.9fr",
+      gap: isMobile ? 40 : 60,
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 8,
+      background: "rgba(255,77,77,0.05)",
+      border: "1px solid rgba(255,77,77,0.12)",
+      borderRadius: 6,
+      padding: "7px 14px",
+      marginBottom: isMobile ? 24 : 36
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 6,
+      height: 6,
+      borderRadius: "50%",
+      background: "#FF4D4D",
+      animation: "pulse 2s infinite"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: isMobile ? 9 : 10,
+      color: "#FF4D4D",
+      letterSpacing: "0.12em"
+    }
+  }, "CHILDREN UNDER 12 ARE AT RISK"))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.1
+  }, /*#__PURE__*/React.createElement("h1", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(30px, 6.5vw, 54px)",
+      fontWeight: 900,
+      lineHeight: 1.08,
+      margin: "0 0 12px",
+      letterSpacing: "-0.04em",
+      color: "#fff"
+    }
+  }, "Their first tablet.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#FF4D4D"
+    }
+  }, "Their first exposure."))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.15
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: "clamp(14px, 2.2vw, 17px)",
+      color: "rgba(255,255,255,0.4)",
+      lineHeight: 1.7,
+      margin: "0 0 8px",
+      maxWidth: 500
+    }
+  }, "1 in 6 children see pornography ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: "rgba(255,255,255,0.7)"
+    }
+  }, "before age 10"), ". Not on shady websites \u2014 on YouTube, Roblox, group chats, and school devices.")), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.18
+  }, /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(20px, 4vw, 34px)",
+      fontWeight: 700,
+      lineHeight: 1.15,
+      margin: "0 0 24px",
+      letterSpacing: "-0.03em",
+      color: "#00C896"
+    }
+  }, /*#__PURE__*/React.createElement(Typewriter, {
+    texts: ["We block it before they see it.", "We protect every device.", "One session. Total safety.", "From tablets to game consoles."],
+    speed: 55,
+    pause: 2200
+  }))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.25
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: "clamp(13px, 1.8vw, 15px)",
+      color: "rgba(255,255,255,0.3)",
+      lineHeight: 1.8,
+      margin: "0 0 32px",
+      maxWidth: 480
+    }
+  }, "CyberVine installs enterprise-grade DNS filtering across your entire home \u2014 iPads, laptops, smart TVs, game consoles \u2014 so harmful content is stopped before it ever loads.")), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.3
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 14,
+      alignItems: "center",
+      flexWrap: "wrap",
+      marginBottom: isMobile ? 32 : 48
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    onClick: () => setShowModal(true),
+    style: {
+      background: "#00C896",
+      color: "#03060A",
+      border: "none",
+      borderRadius: 10,
+      padding: isMobile ? "16px 28px" : "18px 36px",
+      fontSize: isMobile ? 15 : 16,
+      fontFamily: "var(--heading)",
+      fontWeight: 700,
+      cursor: "pointer",
+      boxShadow: "0 4px 24px rgba(0,200,150,0.25)",
+      width: isMobile ? "100%" : "auto"
+    }
+  }, "Get Protected \u2014 $399"), !isMobile && /*#__PURE__*/React.createElement("a", {
+    href: "#the-threat",
+    style: {
+      color: "rgba(255,255,255,0.3)",
+      textDecoration: "none",
+      fontSize: 14,
+      fontWeight: 500
+    }
+  }, "See the data \u2193"))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.35
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(4, 1fr)",
+      gap: isMobile ? 16 : 36,
+      paddingTop: isMobile ? 20 : 28,
+      borderTop: "1px solid rgba(255,255,255,0.05)"
+    }
+  }, [{
+    v: "Ages 3+",
+    l: "protected"
+  }, {
+    v: "1",
+    l: "session"
+  }, {
+    v: "All",
+    l: "devices"
+  }, {
+    v: "30d",
+    l: "support"
+  }].map((p, i) => /*#__PURE__*/React.createElement("div", {
+    key: i
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(14px, 2.2vw, 20px)",
+      fontWeight: 700,
+      color: "#00C896"
+    }
+  }, p.v), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: "clamp(10px, 1.4vw, 12px)",
+      color: "rgba(255,255,255,0.2)",
+      marginTop: 2
+    }
+  }, p.l)))))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.2,
+    direction: "left"
+  }, /*#__PURE__*/React.createElement(ThreatFeed, {
+    compact: isMobile
+  }))))), /*#__PURE__*/React.createElement("section", {
+    style: {
+      padding: `40px ${px}`,
+      zIndex: 2,
+      position: "relative"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 800,
+      margin: "0 auto"
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement(SinceYouOpened, null)))), /*#__PURE__*/React.createElement("section", {
+    style: {
+      padding: `${isMobile ? "50px" : "70px"} 0`,
+      zIndex: 2,
+      position: "relative"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1000,
+      margin: "0 auto",
+      padding: `0 ${px}`
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      marginBottom: 36
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#F97316",
+      letterSpacing: "0.15em"
+    }
+  }, "EVERY SCREEN IS A DOOR"), /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(24px, 5vw, 38px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "10px 0 12px",
+      letterSpacing: "-0.03em"
+    }
+  }, "It's not just their phone."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      color: "rgba(255,255,255,0.25)",
+      maxWidth: 460,
+      margin: "0 auto"
+    }
+  }, "Children under 12 access the internet from devices most parents forget to protect."))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(3, 1fr)",
+      gap: isMobile ? 10 : 14
+    }
+  }, [{
+    icon: "📱",
+    name: "iPad / Tablets",
+    risk: "YouTube, browser, apps — unfiltered by default"
+  }, {
+    icon: "🎮",
+    name: "Game Consoles",
+    risk: "PS5, Xbox, Switch — all have built-in browsers"
+  }, {
+    icon: "💻",
+    name: "School Laptops",
+    risk: "44% of kids accessed porn on school devices"
+  }, {
+    icon: "📺",
+    name: "Smart TVs",
+    risk: "YouTube app, streaming — no parental gate"
+  }, {
+    icon: "🤖",
+    name: "Roblox / Minecraft",
+    risk: "In-game chats with strangers, inappropriate mods"
+  }, {
+    icon: "💬",
+    name: "Group Chats",
+    risk: "Airdrop, iMessage, Discord — kids share content"
+  }].map((d, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: i * 0.05
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "hover-lift",
+    style: {
+      background: "rgba(255,255,255,0.012)",
+      border: "1px solid rgba(255,255,255,0.04)",
+      borderRadius: 12,
+      padding: isMobile ? "16px" : "20px",
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 28,
+      marginBottom: 10
+    }
+  }, d.icon), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 13,
+      fontWeight: 700,
+      color: "#fff",
+      marginBottom: 6
+    }
+  }, d.name), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "rgba(255,255,255,0.25)",
+      lineHeight: 1.5,
+      margin: 0
+    }
+  }, d.risk))))))), /*#__PURE__*/React.createElement("section", {
+    id: "the-threat",
+    style: {
+      position: "relative",
+      overflow: "hidden",
+      background: "linear-gradient(180deg, #06030A, #0C0610, #08040A)",
+      padding: `${isMobile ? "70px" : "110px"} 0`,
+      zIndex: 2
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      height: 1,
+      background: "linear-gradient(90deg, transparent, rgba(255,77,77,0.5), transparent)",
+      animation: "scanDown 5s ease-in-out infinite",
+      zIndex: 3,
+      pointerEvents: "none"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1200,
+      margin: "0 auto",
+      padding: `0 ${px}`,
+      position: "relative",
+      zIndex: 4
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 40,
+      height: 1,
+      background: "#FF4D4D"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#FF4D4D",
+      letterSpacing: "0.15em"
+    }
+  }, "THREAT INTELLIGENCE")), /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(28px, 6vw, 48px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "0 0 10px",
+      letterSpacing: "-0.04em",
+      lineHeight: 1.1
+    }
+  }, "The data doesn't lie."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      color: "rgba(255,255,255,0.25)",
+      marginBottom: isMobile ? 40 : 60,
+      maxWidth: 450
+    }
+  }, "These numbers include children under 12. Published research. Government reports.")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)",
+      gap: isMobile ? 12 : 18,
+      marginBottom: 24
+    }
+  }, [{
+    num: 15,
+    suf: "%",
+    title: "Exposed Before 10",
+    desc: "1 in 6 children see explicit material before age 10.",
+    src: "Common Sense Media",
+    color: "#FF4D4D"
+  }, {
+    num: 73,
+    suf: "%",
+    title: "Teens Exposed",
+    desc: "of 13–17 year-olds. Avg first exposure: age 12.",
+    src: "Common Sense Media",
+    color: "#FF4D4D"
+  }, {
+    num: 44,
+    suf: "%",
+    title: "On School Devices",
+    desc: "Kids accessed pornography on school-issued laptops.",
+    src: "UK eSafety 2024",
+    color: "#F97316"
+  }, {
+    num: 80,
+    suf: "%",
+    title: "Apps Sell Kid Data",
+    desc: "Children's apps collect and sell personal data.",
+    src: "ICSI / FTC",
+    color: "#F97316"
+  }].map((s, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: 0.08 + i * 0.06
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: `linear-gradient(160deg, ${s.color}06, transparent)`,
+      border: `1px solid ${s.color}10`,
+      borderRadius: 14,
+      padding: isMobile ? "20px 16px" : "28px 22px",
+      position: "relative",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 2,
+      background: `linear-gradient(90deg, transparent, ${s.color}40, transparent)`
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(32px, 7vw, 52px)",
+      fontWeight: 800,
+      color: s.color,
+      lineHeight: 1,
+      marginBottom: 8,
+      textShadow: `0 0 30px ${s.color}`
+    }
+  }, /*#__PURE__*/React.createElement(AnimCounter, {
+    end: s.num,
+    suffix: s.suf
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(12px, 1.8vw, 14px)",
+      fontWeight: 700,
+      color: "#fff",
+      marginBottom: 6
+    }
+  }, s.title), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: "clamp(11px, 1.5vw, 12px)",
+      color: "rgba(255,255,255,0.3)",
+      lineHeight: 1.5,
+      marginBottom: 12
+    }
+  }, s.desc), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 8,
+      color: "rgba(255,255,255,0.1)",
+      letterSpacing: "0.06em"
+    }
+  }, "SOURCE: ", s.src.toUpperCase()))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)",
+      gap: 10,
+      marginBottom: 40
+    }
+  }, [{
+    v: "7",
+    d: "youngest reported exposure age"
+  }, {
+    v: "59%",
+    d: "accidental via social media"
+  }, {
+    v: "4,500+",
+    d: "youth deaths from cyberbullying/yr"
+  }, {
+    v: "93%",
+    d: "of boys exposed before 18"
+  }].map((s, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: 0.4 + i * 0.05
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(255,255,255,0.01)",
+      border: "1px solid rgba(255,255,255,0.03)",
+      borderRadius: 10,
+      padding: "16px 14px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(18px, 3vw, 22px)",
+      fontWeight: 800,
+      color: "#FF4D4D"
+    }
+  }, s.v), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "rgba(255,255,255,0.25)",
+      lineHeight: 1.5,
+      marginTop: 4
+    }
+  }, s.d))))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.5
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: isMobile ? "24px 20px" : "32px 40px",
+      borderLeft: "3px solid #FF4D4D",
+      background: "rgba(255,77,77,0.02)",
+      borderRadius: "0 12px 12px 0"
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(16px, 3vw, 22px)",
+      fontWeight: 600,
+      color: "rgba(255,255,255,0.75)",
+      lineHeight: 1.5
+    }
+  }, "Your 8-year-old's iPad connects to the same internet as your work laptop. Without filtering, they have access to ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#FF4D4D",
+      fontWeight: 800
+    }
+  }, "everything"), "."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "rgba(255,255,255,0.15)",
+      marginTop: 12,
+      letterSpacing: "0.06em"
+    }
+  }, "\u2014 THE AVERAGE HOME HAS 22 CONNECTED DEVICES"))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 1,
+      background: "linear-gradient(90deg, transparent 10%, rgba(0,200,150,0.15) 50%, transparent 90%)",
+      zIndex: 2,
+      position: "relative"
+    }
+  }), /*#__PURE__*/React.createElement("section", {
+    style: {
+      padding: `${isMobile ? "70px" : "100px"} 0`,
+      position: "relative",
+      zIndex: 2
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 900,
+      margin: "0 auto",
+      padding: `0 ${px}`
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 40,
+      height: 1,
+      background: "#00C896"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.15em"
+    }
+  }, "BEFORE & AFTER")), /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(24px, 5vw, 42px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "0 0 10px",
+      letterSpacing: "-0.03em"
+    }
+  }, isMobile ? "Slide to compare." : "Drag to see the difference."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.25)",
+      marginBottom: 32
+    }
+  }, "Your home network today vs. CyberVine-protected.")), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.1
+  }, /*#__PURE__*/React.createElement(BeforeAfter, null)))), /*#__PURE__*/React.createElement("section", {
+    id: "protection",
+    style: {
+      position: "relative",
+      padding: `${isMobile ? "70px" : "100px"} 0`,
+      zIndex: 2,
+      borderTop: "1px solid rgba(255,255,255,0.03)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1200,
+      margin: "0 auto",
+      padding: `0 ${px}`
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 40,
+      height: 1,
+      background: "#00C896"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.15em"
+    }
+  }, "WHAT WE INSTALL")), /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(26px, 5vw, 44px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "0 0 16px",
+      letterSpacing: "-0.04em",
+      lineHeight: 1.1
+    }
+  }, "One session. Every device safe."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 15,
+      color: "rgba(255,255,255,0.3)",
+      lineHeight: 1.8,
+      marginBottom: 40,
+      maxWidth: 480
+    }
+  }, "We set up protection that works for a 4-year-old on an iPad and a 14-year-old on a gaming PC \u2014 with age-appropriate profiles for each child.")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "repeat(2, 1fr)",
+      gap: 14
+    }
+  }, [{
+    icon: "🌐",
+    tag: "CORE",
+    title: "DNS Filtering",
+    desc: "Network-level blocking stops harmful domains before any device loads them — iPads, smart TVs, game consoles, everything on your Wi-Fi."
+  }, {
+    icon: "🚫",
+    tag: "CORE",
+    title: "Content Blocking",
+    desc: "Blocks adult content, violence, gambling, and predator sites. Works on YouTube, social media, and in-app browsers."
+  }, {
+    icon: "👶",
+    tag: "CORE",
+    title: "Age-Based Profiles",
+    desc: "A 5-year-old and a 12-year-old don't need the same internet. We create per-child profiles with age-appropriate access."
+  }, {
+    icon: "📱",
+    tag: "INCLUDED",
+    title: "Device Controls",
+    desc: "Screen time limits, app restrictions, safe search on every device. Tablets, phones, laptops, and gaming systems."
+  }, {
+    icon: "🔐",
+    tag: "INCLUDED",
+    title: "Network Hardening",
+    desc: "Router secured — default passwords changed, WPA3 enabled, IoT devices segmented, exposed ports closed."
+  }, {
+    icon: "📄",
+    tag: "DELIVERED",
+    title: "Parent Guide + Report",
+    desc: "Full documentation plus a plain-English guide so you can manage and adjust settings yourself."
+  }].map((f, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: 0.05 * i
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "hover-lift",
+    style: {
+      background: "rgba(255,255,255,0.012)",
+      border: "1px solid rgba(255,255,255,0.04)",
+      borderRadius: 12,
+      padding: "20px",
+      display: "flex",
+      gap: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 22,
+      flexShrink: 0
+    }
+  }, f.icon), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 6
+    }
+  }, /*#__PURE__*/React.createElement("h4", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 14,
+      fontWeight: 700,
+      color: "#fff",
+      margin: 0
+    }
+  }, f.title), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 8,
+      color: f.tag === "CORE" ? "#00C896" : "rgba(255,255,255,0.2)",
+      background: f.tag === "CORE" ? "rgba(0,200,150,0.08)" : "rgba(255,255,255,0.02)",
+      padding: "2px 8px",
+      borderRadius: 4
+    }
+  }, f.tag)), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "rgba(255,255,255,0.3)",
+      lineHeight: 1.6,
+      margin: 0
+    }
+  }, f.desc)))))))), /*#__PURE__*/React.createElement("section", {
+    id: "pricing",
+    style: {
+      position: "relative",
+      padding: `${isMobile ? "70px" : "110px"} 0`,
+      zIndex: 2,
+      background: "linear-gradient(180deg, #03060A, #041210, #03060A)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      transform: "translate(-50%,-50%)",
+      width: 600,
+      height: 600,
+      borderRadius: "50%",
+      background: "radial-gradient(circle, rgba(0,200,150,0.04), transparent 60%)",
+      filter: "blur(40px)",
+      pointerEvents: "none"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 880,
+      margin: "0 auto",
+      padding: `0 ${px}`,
+      position: "relative",
+      zIndex: 2
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      marginBottom: isMobile ? 36 : 56
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.15em"
+    }
+  }, "PRICING"), /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(28px, 6vw, 46px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "12px 0 0",
+      letterSpacing: "-0.04em"
+    }
+  }, "One payment. Every child safe."))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.1
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "relative",
+      borderRadius: 20,
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      inset: -1,
+      borderRadius: 21,
+      padding: 1,
+      background: "linear-gradient(135deg, rgba(0,200,150,0.2), rgba(0,200,150,0.05), rgba(0,200,150,0.2))",
+      backgroundSize: "200% 200%",
+      animation: "shimmer 4s linear infinite",
+      zIndex: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: "100%",
+      height: "100%",
+      borderRadius: 20,
+      background: "#03060A"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "relative",
+      zIndex: 1,
+      padding: isMobile ? "32px 24px" : "56px 48px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "1.2fr 1fr",
+      gap: isMobile ? 32 : 48
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(48px, 10vw, 72px)",
+      fontWeight: 800,
+      color: "#00C896",
+      lineHeight: 1,
+      letterSpacing: "-0.05em"
+    }
+  }, "$399"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: "rgba(255,255,255,0.3)",
+      marginTop: 6,
+      marginBottom: 28
+    }
+  }, "One-time \xB7 Covers every device and child"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+      gap: "10px 24px"
+    }
+  }, ["DNS filtering setup", "Content blocking", "Age-based profiles", "Tablet & phone controls", "Game console protection", "YouTube safe mode", "Network hardening", "Password manager", "Parent guide delivered", "30-day support"].map((item, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      display: "flex",
+      gap: 8,
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896"
+    }
+  }, "\u2713"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.45)"
+    }
+  }, item))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(0,0,0,0.35)",
+      borderRadius: 14,
+      padding: isMobile ? "20px" : "24px",
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      color: "rgba(255,255,255,0.15)",
+      letterSpacing: "0.12em",
+      marginBottom: 16
+    }
+  }, "PROCESS"), [{
+    n: "01",
+    t: "Book",
+    d: "Remote or in-home"
+  }, {
+    n: "02",
+    t: "Assess",
+    d: "Kids' ages, devices, needs"
+  }, {
+    n: "03",
+    t: "Install",
+    d: "DNS + blocking + profiles"
+  }, {
+    n: "04",
+    t: "Train",
+    d: "30-min parent walkthrough"
+  }, {
+    n: "05",
+    t: "Support",
+    d: "30 days included"
+  }].map(s => /*#__PURE__*/React.createElement("div", {
+    key: s.n,
+    style: {
+      display: "flex",
+      gap: 12,
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "rgba(0,200,150,0.3)",
+      marginTop: 3
+    }
+  }, s.n), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 13,
+      fontWeight: 700,
+      color: "#fff"
+    }
+  }, s.t), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "rgba(255,255,255,0.25)"
+    }
+  }, s.d))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(0,200,150,0.03)",
+      border: "1px solid rgba(0,200,150,0.08)",
+      borderRadius: 12,
+      padding: "16px 18px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 13,
+      fontWeight: 700,
+      color: "#fff"
+    }
+  }, "Ongoing Consulting"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "rgba(255,255,255,0.25)",
+      marginTop: 2
+    }
+  }, "Monthly check-ins + on-call")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 20,
+      fontWeight: 700,
+      color: "#00C896"
+    }
+  }, "+$49.99", /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      fontWeight: 400
+    }
+  }, "/mo")))), /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    onClick: () => setShowModal(true),
+    style: {
+      background: "#00C896",
+      color: "#03060A",
+      border: "none",
+      borderRadius: 12,
+      padding: "18px",
+      fontSize: 17,
+      fontFamily: "var(--heading)",
+      fontWeight: 700,
+      cursor: "pointer",
+      boxShadow: "0 4px 30px rgba(0,200,150,0.25)"
+    }
+  }, "Protect My Family \u2014 $399")))))))), /*#__PURE__*/React.createElement("section", {
+    style: {
+      padding: `${isMobile ? "60px" : "90px"} 0`,
+      zIndex: 2,
+      position: "relative",
+      borderTop: "1px solid rgba(255,255,255,0.03)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1000,
+      margin: "0 auto",
+      padding: `0 ${px}`
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      marginBottom: 40
+    }
+  }, /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(22px, 4.5vw, 34px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "0 0 10px"
+    }
+  }, "We install. We leave. You're in control."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      color: "rgba(255,255,255,0.25)",
+      maxWidth: 440,
+      margin: "0 auto"
+    }
+  }, "No surveillance. No data collection. No spying on your kids."))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)",
+      gap: 12
+    }
+  }, [{
+    icon: "⊘",
+    title: "Zero Data",
+    desc: "We never collect or retain any family data."
+  }, {
+    icon: "⊗",
+    title: "No Device Access",
+    desc: "We never touch your devices after setup."
+  }, {
+    icon: "◉",
+    title: "No Surveillance",
+    desc: "Filtering, not monitoring. We don't spy."
+  }, {
+    icon: "⊕",
+    title: "You Own It",
+    desc: "All passwords and settings stay with you."
+  }].map((item, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: i * 0.06
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(255,255,255,0.012)",
+      border: "1px solid rgba(255,255,255,0.04)",
+      borderRadius: 14,
+      padding: isMobile ? "20px 16px" : "24px 20px",
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 24,
+      color: "#00C896",
+      marginBottom: 12,
+      opacity: 0.6
+    }
+  }, item.icon), /*#__PURE__*/React.createElement("h4", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 13,
+      fontWeight: 700,
+      color: "#fff",
+      marginBottom: 6
+    }
+  }, item.title), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11.5,
+      color: "rgba(255,255,255,0.25)",
+      lineHeight: 1.5,
+      margin: 0
+    }
+  }, item.desc))))))), /*#__PURE__*/React.createElement("section", {
+    id: "faq",
+    style: {
+      padding: `${isMobile ? "60px" : "80px"} 0`,
+      zIndex: 2,
+      position: "relative",
+      borderTop: "1px solid rgba(255,255,255,0.03)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 680,
+      margin: "0 auto",
+      padding: `0 ${px}`
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(22px, 4.5vw, 32px)",
+      fontWeight: 800,
+      color: "#fff",
+      marginBottom: 36
+    }
+  }, "Questions parents ask.")), [{
+    q: "My kids are under 8 — is this overkill?",
+    a: "No. 1 in 6 children see explicit content before age 10. If your child uses an iPad, a smart TV, or plays Roblox — they're on the unfiltered internet. We set age-appropriate profiles so a 4-year-old and a 12-year-old get different access levels."
+  }, {
+    q: "What about YouTube and Roblox?",
+    a: "We enforce YouTube Restricted Mode at the network level (kids can't turn it off), block known predator and grooming domains, and filter Roblox external links. For younger kids, we can whitelist only approved sites."
+  }, {
+    q: "Does this cover tablets and game consoles?",
+    a: "Yes. DNS filtering covers every device on your Wi-Fi — iPads, Kindles, PlayStation, Xbox, Nintendo Switch, smart TVs, Alexa. If it connects, it's protected."
+  }, {
+    q: "Will this slow down our internet?",
+    a: "No. DNS filtering adds less than 5 milliseconds. Your family won't notice any speed difference."
+  }, {
+    q: "Can my tech-savvy kid bypass it?",
+    a: "We configure at the router/network level and lock DNS settings so devices can't switch to unfiltered servers. Much harder to bypass than any app."
+  }, {
+    q: "Do you access our devices afterward?",
+    a: "No. We hand you all passwords and credentials and leave. Zero ongoing access. The parent guide explains everything so you can adjust settings."
+  }, {
+    q: "What's the $49.99/month add-on?",
+    a: "Monthly check-in calls, email questions anytime, threat alerts, and guidance as your kids grow — new apps, new devices, changing needs."
+  }].map((item, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: i * 0.03
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      borderBottom: "1px solid rgba(255,255,255,0.04)"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setFaqOpen(faqOpen === i ? null : i),
+    style: {
+      width: "100%",
+      background: "none",
+      border: "none",
+      padding: "20px 0",
+      cursor: "pointer",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      textAlign: "left"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(13px, 2vw, 15px)",
+      fontWeight: 600,
+      color: faqOpen === i ? "#00C896" : "rgba(255,255,255,0.7)",
+      transition: "color 0.3s",
+      paddingRight: 16
+    }
+  }, item.q), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 16,
+      color: "rgba(255,255,255,0.15)",
+      transform: faqOpen === i ? "rotate(45deg)" : "none",
+      transition: "transform 0.3s",
+      flexShrink: 0
+    }
+  }, "+")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxHeight: faqOpen === i ? 300 : 0,
+      overflow: "hidden",
+      transition: "max-height 0.5s cubic-bezier(0.16,1,0.3,1)"
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.3)",
+      lineHeight: 1.8,
+      margin: "0 0 20px",
+      paddingRight: 32
+    }
+  }, item.a))))))), /*#__PURE__*/React.createElement("section", {
+    id: "web-development",
+    style: {
+      position: "relative",
+      padding: `${isMobile ? "70px" : "110px"} 0`,
+      zIndex: 2,
+      background: "linear-gradient(180deg, #03060A, #040E09, #03060A)",
+      borderTop: "1px solid rgba(255,255,255,0.03)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      transform: "translate(-50%,-50%)",
+      width: 700,
+      height: 700,
+      borderRadius: "50%",
+      background: "radial-gradient(circle, rgba(0,200,150,0.04), transparent 60%)",
+      filter: "blur(60px)",
+      pointerEvents: "none"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1200,
+      margin: "0 auto",
+      padding: `0 ${px}`,
+      position: "relative",
+      zIndex: 2
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 40,
+      height: 1,
+      background: "#00C896"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.15em"
+    }
+  }, "WEB DEVELOPMENT \u2014 NEW SERVICE")), /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(28px, 6vw, 48px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "0 0 12px",
+      letterSpacing: "-0.04em",
+      lineHeight: 1.1
+    }
+  }, "Websites built with AI.", /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#00C896"
+    }
+  }, "Secured by design.")), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 15,
+      color: "rgba(255,255,255,0.3)",
+      lineHeight: 1.8,
+      marginBottom: isMobile ? 40 : 60,
+      maxWidth: 520
+    }
+  }, "CyberVine doesn't just protect your digital life \u2014 we build it. This site was built using Claude AI. We bring the same security-first approach to your business.")), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.05
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "linear-gradient(135deg, rgba(0,200,150,0.05), rgba(0,200,150,0.01))",
+      border: "1px solid rgba(0,200,150,0.12)",
+      borderRadius: 18,
+      padding: isMobile ? "28px 24px" : "40px 48px",
+      marginBottom: isMobile ? 40 : 60,
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+      gap: isMobile ? 32 : 48,
+      alignItems: "center",
+      position: "relative",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 2,
+      background: "linear-gradient(90deg, transparent, rgba(0,200,150,0.4), transparent)",
+      backgroundSize: "200% 100%",
+      animation: "shimmer 4s linear infinite"
+    }
+  }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      color: "#00C896",
+      letterSpacing: "0.15em",
+      marginBottom: 12
+    }
+  }, "META \u2014 YOU'RE ON THIS SITE RIGHT NOW"), /*#__PURE__*/React.createElement("h3", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(20px, 3.5vw, 28px)",
+      fontWeight: 800,
+      color: "#fff",
+      marginBottom: 14,
+      letterSpacing: "-0.03em"
+    }
+  }, "We built ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#00C896"
+    }
+  }, "this site"), " with Claude AI."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.3)",
+      lineHeight: 1.8,
+      marginBottom: 18
+    }
+  }, "The site you're viewing \u2014 particle animations, live threat feed, before/after slider, booking modal \u2014 built with AI-assisted development. Fast. Secure. Deployed in days."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, ["Dark-mode design", "Edge-deployed", "Security-hardened headers", "Mobile-first", "Formspree integration", "React + Babel"].map((tag, i) => /*#__PURE__*/React.createElement("span", {
+    key: i,
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      color: "rgba(0,200,150,0.7)",
+      border: "1px solid rgba(0,200,150,0.15)",
+      padding: "3px 10px",
+      borderRadius: 4,
+      letterSpacing: "0.05em"
+    }
+  }, tag)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(0,0,0,0.4)",
+      borderRadius: 12,
+      overflow: "hidden",
+      border: "1px solid rgba(255,255,255,0.04)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#0A1520",
+      padding: "10px 16px",
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      borderBottom: "1px solid rgba(255,255,255,0.04)"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 10,
+      height: 10,
+      borderRadius: "50%",
+      background: "#FF5F57"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 10,
+      height: 10,
+      borderRadius: "50%",
+      background: "#FEBC2E"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 10,
+      height: 10,
+      borderRadius: "50%",
+      background: "#28C840"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "rgba(255,255,255,0.2)",
+      marginLeft: 8,
+      flex: 1
+    }
+  }, "cybervine.ai"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: "50%",
+      background: "#00C896",
+      animation: "pulse 2s infinite"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "20px 16px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 8,
+      background: "rgba(0,200,150,0.2)",
+      borderRadius: 4,
+      marginBottom: 8,
+      width: "60%"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 60,
+      background: "linear-gradient(90deg, rgba(0,200,150,0.06), rgba(0,200,150,0.02))",
+      borderRadius: 8,
+      marginBottom: 10,
+      border: "1px solid rgba(0,200,150,0.08)"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr 1fr",
+      gap: 8,
+      marginBottom: 10
+    }
+  }, [1, 2, 3].map(i => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      height: 48,
+      background: "rgba(255,255,255,0.02)",
+      borderRadius: 6,
+      border: "1px solid rgba(255,255,255,0.04)"
+    }
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 32,
+      flex: 1,
+      background: "rgba(0,200,150,0.15)",
+      borderRadius: 6
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 32,
+      flex: 2,
+      background: "rgba(255,255,255,0.02)",
+      borderRadius: 6
+    }
+  })))))), /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 28
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 40,
+      height: 1,
+      background: "#00C896"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.15em"
+    }
+  }, "HOW IT WORKS"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)",
+      gap: isMobile ? 12 : 0,
+      marginBottom: isMobile ? 40 : 60,
+      position: "relative"
+    }
+  }, !isMobile && /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 28,
+      left: "12%",
+      right: "12%",
+      height: 1,
+      background: "rgba(0,200,150,0.15)"
+    }
+  }), [{
+    n: "01",
+    t: "Discovery",
+    d: "2-hour workshop. Goals, brand, tech, security requirements defined."
+  }, {
+    n: "02",
+    t: "AI-Assisted Design",
+    d: "Wireframes and visuals in 48 hrs. Iterate fast, approve confidently."
+  }, {
+    n: "03",
+    t: "Secure Build",
+    d: "Security-hardened code, edge deployment, performance from line one."
+  }, {
+    n: "04",
+    t: "Launch",
+    d: "Live in days, not months. Monitored, maintained, improved."
+  }].map((s, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: 0.05 * i
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: isMobile ? "16px 12px" : "0 16px",
+      position: "relative",
+      zIndex: 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 56,
+      height: 56,
+      borderRadius: "50%",
+      background: "#040E09",
+      border: "2px solid rgba(0,200,150,0.4)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      margin: "0 auto 16px",
+      fontFamily: "var(--heading)",
+      fontSize: 18,
+      fontWeight: 800,
+      color: "#00C896"
+    }
+  }, s.n), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 14,
+      fontWeight: 700,
+      color: "#fff",
+      marginBottom: 6
+    }
+  }, s.t), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 11,
+      color: "rgba(255,255,255,0.25)",
+      lineHeight: 1.6,
+      margin: 0
+    }
+  }, s.d))))), /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 28
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 40,
+      height: 1,
+      background: "#00C896"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.15em"
+    }
+  }, "CAPABILITIES"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)",
+      gap: 14,
+      marginBottom: isMobile ? 40 : 60
+    }
+  }, [{
+    icon: "⚡",
+    tag: "PERFORMANCE",
+    title: "Edge-Deployed Speed",
+    desc: "Sub-100ms global load times. Cloudflare or Vercel edge networks. Core Web Vitals A+ guaranteed."
+  }, {
+    icon: "🛡️",
+    tag: "SECURITY FIRST",
+    title: "Hardened by Default",
+    desc: "CSP headers, HTTPS everywhere, input sanitisation, WAF rules. Security isn't a layer we add — it's built in."
+  }, {
+    icon: "🤖",
+    tag: "AI POWERED",
+    title: "Claude AI Integration",
+    desc: "Chat interfaces, content generators, smart search, recommendation engines — all powered by Claude, embedded in your site."
+  }, {
+    icon: "📱",
+    tag: "MOBILE FIRST",
+    title: "Responsive Design",
+    desc: "Every site designed mobile-first. WCAG 2.1 AA accessibility baked in, not tacked on."
+  }, {
+    icon: "📈",
+    tag: "GROWTH",
+    title: "SEO & Analytics",
+    desc: "Technical SEO in the architecture. Real-time analytics dashboards so you understand every visitor."
+  }, {
+    icon: "🔄",
+    tag: "ONGOING",
+    title: "Maintenance & Support",
+    desc: "Monthly patches, content updates, performance tuning, security monitoring. We own your site so you own your business."
+  }].map((f, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: 0.04 * i
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "hover-lift",
+    style: {
+      background: "rgba(255,255,255,0.012)",
+      border: "1px solid rgba(255,255,255,0.04)",
+      borderRadius: 12,
+      padding: "20px",
+      position: "relative",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 2,
+      background: "rgba(0,200,150,0.2)",
+      transform: "scaleX(0)",
+      transformOrigin: "left",
+      transition: "transform 0.3s"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      marginBottom: 12
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 22
+    }
+  }, f.icon), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 8,
+      color: "rgba(0,200,150,0.5)",
+      background: "rgba(0,200,150,0.06)",
+      padding: "2px 8px",
+      borderRadius: 4,
+      letterSpacing: "0.08em"
+    }
+  }, f.tag)), /*#__PURE__*/React.createElement("h4", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 14,
+      fontWeight: 700,
+      color: "#fff",
+      marginBottom: 8
+    }
+  }, f.title), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "rgba(255,255,255,0.28)",
+      lineHeight: 1.65,
+      margin: 0
+    }
+  }, f.desc))))), /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      marginBottom: 28
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 40,
+      height: 1,
+      background: "#00C896"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896",
+      letterSpacing: "0.15em"
+    }
+  }, "PACKAGES"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)",
+      gap: 16,
+      marginBottom: 40
+    }
+  }, [{
+    name: "Starter",
+    price: "$2,500",
+    period: "one-time",
+    featured: false,
+    features: ["5-page responsive site", "Security hardening included", "Mobile-first design", "Contact form + CMS", "30-day support", "SSL + security headers"]
+  }, {
+    name: "Growth",
+    price: "$6,500",
+    period: "one-time",
+    featured: true,
+    features: ["Up to 20 pages", "Claude AI integration", "Custom animations", "Advanced SEO suite", "3-month support", "Monthly security report", "Analytics dashboard"]
+  }, {
+    name: "Enterprise",
+    price: "Custom",
+    period: "scoped project",
+    featured: false,
+    features: ["Full web application", "AI-powered backend", "Custom integrations", "Security audit included", "Ongoing retainer", "Dedicated engineer"]
+  }].map((p, i) => /*#__PURE__*/React.createElement(Reveal, {
+    key: i,
+    delay: 0.06 * i
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: p.featured ? "linear-gradient(160deg, rgba(0,200,150,0.06), rgba(0,200,150,0.02))" : "rgba(255,255,255,0.012)",
+      border: p.featured ? "1px solid rgba(0,200,150,0.25)" : "1px solid rgba(255,255,255,0.04)",
+      borderRadius: 16,
+      padding: isMobile ? "24px 20px" : "28px 24px",
+      position: "relative",
+      overflow: "hidden"
+    }
+  }, p.featured && /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      background: "#00C896",
+      color: "#03060A",
+      fontFamily: "var(--mono)",
+      fontSize: 8,
+      fontWeight: 700,
+      padding: "4px 14px",
+      borderBottomLeftRadius: 10,
+      letterSpacing: "0.08em"
+    }
+  }, "MOST POPULAR"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 2,
+      background: p.featured ? "#00C896" : "rgba(255,255,255,0.05)"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      color: "rgba(255,255,255,0.25)",
+      letterSpacing: "0.12em",
+      textTransform: "uppercase",
+      marginBottom: 8
+    }
+  }, p.name), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(32px, 6vw, 44px)",
+      fontWeight: 800,
+      color: "#00C896",
+      lineHeight: 1,
+      letterSpacing: "-0.04em"
+    }
+  }, p.price), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      color: "rgba(255,255,255,0.15)",
+      marginBottom: 20,
+      marginTop: 4
+    }
+  }, "// ", p.period), /*#__PURE__*/React.createElement("div", {
+    style: {
+      borderTop: "1px solid rgba(255,255,255,0.04)",
+      paddingTop: 16,
+      marginBottom: 20
+    }
+  }, p.features.map((feat, j) => /*#__PURE__*/React.createElement("div", {
+    key: j,
+    style: {
+      display: "flex",
+      gap: 8,
+      alignItems: "center",
+      marginBottom: 9
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "#00C896"
+    }
+  }, "\u2192"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12,
+      color: "rgba(255,255,255,0.4)"
+    }
+  }, feat)))), /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    onClick: () => setShowModal(true),
+    style: {
+      width: "100%",
+      background: p.featured ? "#00C896" : "rgba(0,200,150,0.06)",
+      color: p.featured ? "#03060A" : "#00C896",
+      border: p.featured ? "none" : "1px solid rgba(0,200,150,0.2)",
+      borderRadius: 10,
+      padding: "14px",
+      fontFamily: "var(--heading)",
+      fontSize: 14,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, p.price === "Custom" ? "Let's Talk →" : "Start Project →"))))), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.1
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: isMobile ? "32px 20px" : "48px",
+      background: "rgba(0,200,150,0.02)",
+      border: "1px solid rgba(0,200,150,0.08)",
+      borderRadius: 16
+    }
+  }, /*#__PURE__*/React.createElement("h3", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(18px, 3.5vw, 26px)",
+      fontWeight: 800,
+      color: "#fff",
+      marginBottom: 10,
+      letterSpacing: "-0.02em"
+    }
+  }, "Security-first websites, built with AI, delivered fast."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.25)",
+      marginBottom: 24,
+      maxWidth: 440,
+      margin: "0 auto 24px"
+    }
+  }, "Ready to talk about your project? Fill out our contact form and our web team will respond within 48 hours."), /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    onClick: () => setShowModal(true),
+    style: {
+      background: "#00C896",
+      color: "#03060A",
+      border: "none",
+      borderRadius: 10,
+      padding: "16px 36px",
+      fontSize: 15,
+      fontFamily: "var(--heading)",
+      fontWeight: 700,
+      cursor: "pointer",
+      boxShadow: "0 4px 30px rgba(0,200,150,0.25)"
+    }
+  }, "Start Your Web Project \u2192"))))), /*#__PURE__*/React.createElement("section", {
+    style: {
+      position: "relative",
+      padding: `${isMobile ? "80px" : "110px"} 0`,
+      zIndex: 2,
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      inset: 0,
+      background: "radial-gradient(ellipse at center, rgba(0,200,150,0.05), transparent 60%)"
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 620,
+      margin: "0 auto",
+      padding: `0 ${px}`,
+      textAlign: "center",
+      position: "relative",
+      zIndex: 2
+    }
+  }, /*#__PURE__*/React.createElement(Reveal, null, /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: "clamp(26px, 5.5vw, 44px)",
+      fontWeight: 800,
+      color: "#fff",
+      margin: "0 0 20px",
+      letterSpacing: "-0.04em",
+      lineHeight: 1.1
+    }
+  }, "Your child doesn't know what they'll find online. But you can decide what finds them.")), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.1
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: "clamp(14px, 2vw, 16px)",
+      color: "rgba(255,255,255,0.3)",
+      marginBottom: 36,
+      lineHeight: 1.8
+    }
+  }, "Whether they're 4 or 14, one session protects every device in your home.")), /*#__PURE__*/React.createElement(Reveal, {
+    delay: 0.2
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    onClick: () => setShowModal(true),
+    style: {
+      background: "#00C896",
+      color: "#03060A",
+      border: "none",
+      borderRadius: 12,
+      padding: isMobile ? "18px 36px" : "22px 52px",
+      fontSize: isMobile ? 16 : 19,
+      fontFamily: "var(--heading)",
+      fontWeight: 800,
+      cursor: "pointer",
+      boxShadow: "0 6px 44px rgba(0,200,150,0.3)",
+      width: isMobile ? "100%" : "auto"
+    }
+  }, "Protect My Family \u2014 $399"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 16,
+      fontFamily: "var(--mono)",
+      fontSize: 10,
+      color: "rgba(255,255,255,0.15)",
+      letterSpacing: "0.08em"
+    }
+  }, "ONE-TIME \xB7 ALL DEVICES \xB7 ALL AGES \xB7 30-DAY SUPPORT")))), /*#__PURE__*/React.createElement("footer", {
+    style: {
+      padding: `48px ${px} 32px`,
+      borderTop: "1px solid rgba(255,255,255,0.04)",
+      zIndex: 2,
+      position: "relative"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1200,
+      margin: "0 auto",
+      display: "grid",
+      gridTemplateColumns: isMobile ? "1fr" : "1.5fr 1fr 1fr 1fr",
+      gap: isMobile ? 32 : 48
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Logo, {
+    size: 28
+  }), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 12,
+      color: "rgba(255,255,255,0.18)",
+      marginTop: 16,
+      lineHeight: 1.7,
+      maxWidth: 260
+    }
+  }, "Family cybersecurity consulting. Protecting children of all ages. DNS filtering, content blocking, parental controls. One session.")), [{
+    t: "Services",
+    l: ["DNS Filtering", "Content Blocking", "Age-Based Profiles", "Web Development"]
+  }, {
+    t: "Contact",
+    l: ["protect@cybervine.ai", "@cybervineai", "LinkedIn"]
+  }, {
+    t: "Legal",
+    l: ["Privacy Policy", "Terms of Use"]
+  }].map((col, i) => /*#__PURE__*/React.createElement("div", {
+    key: i
+  }, /*#__PURE__*/React.createElement("h4", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      letterSpacing: "0.15em",
+      color: "rgba(255,255,255,0.18)",
+      marginBottom: 16
+    }
+  }, col.t.toUpperCase()), col.l.map(link => /*#__PURE__*/React.createElement("a", {
+    key: link,
+    href: link.includes("@") && link.includes(".") ? `mailto:${link}` : "#",
+    style: {
+      display: "block",
+      color: link.includes("@") && link.includes(".") ? "#00C896" : "rgba(255,255,255,0.2)",
+      textDecoration: "none",
+      fontSize: 12,
+      marginBottom: 9
+    }
+  }, link))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 1200,
+      margin: "32px auto 0",
+      paddingTop: 20,
+      borderTop: "1px solid rgba(255,255,255,0.03)",
+      display: "flex",
+      justifyContent: "space-between",
+      flexWrap: "wrap",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      color: "rgba(255,255,255,0.1)"
+    }
+  }, "\xA9 CYBERVINE ", new Date().getFullYear()), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--mono)",
+      fontSize: 9,
+      color: "rgba(255,255,255,0.06)"
+    }
+  }, "ROOTED IN PROTECTION"))), showModal && /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 300,
+      background: "rgba(0,0,0,0.88)",
+      backdropFilter: "blur(24px)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 16
+    },
+    onClick: () => setShowModal(false)
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "linear-gradient(160deg, #0A1520, #0D1A28)",
+      border: "1px solid rgba(0,200,150,0.1)",
+      borderRadius: 20,
+      padding: isMobile ? "32px 24px" : "44px 40px",
+      maxWidth: 460,
+      width: "100%",
+      maxHeight: "90vh",
+      overflowY: "auto",
+      position: "relative"
+    },
+    onClick: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 2,
+      background: "linear-gradient(90deg, transparent, #00C896, transparent)",
+      backgroundSize: "200% 100%",
+      animation: "shimmer 3s linear infinite"
+    }
+  }), !submitted ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: isMobile ? 22 : 26,
+      fontWeight: 800,
+      color: "#fff",
+      marginBottom: 4
+    }
+  }, "Get ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#00C896"
+    }
+  }, "protected"), "."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "baseline",
+      gap: 8,
+      marginBottom: 4
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: isMobile ? 28 : 36,
+      fontWeight: 800,
+      color: "#00C896"
+    }
+  }, "$399"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.25)"
+    }
+  }, "one-time \xB7 all devices")), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.25)",
+      marginBottom: 24
+    }
+  }, "We'll contact you within 24 hours to schedule."), [["name", "Full Name"], ["email", "Email"], ["phone", "Phone"]].map(([key, ph], i) => /*#__PURE__*/React.createElement("input", {
+    key: i,
+    placeholder: ph,
+    value: formData[key],
+    onChange: e => updateForm(key, e.target.value),
+    style: {
+      width: "100%",
+      padding: "14px 16px",
+      background: "rgba(255,255,255,0.025)",
+      border: "1px solid rgba(255,255,255,0.06)",
+      borderRadius: 10,
+      color: "#fff",
+      fontFamily: "var(--body)",
+      fontSize: 14,
+      marginBottom: 10,
+      outline: "none",
+      boxSizing: "border-box"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr 1fr",
+      gap: 10,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    placeholder: "Number of Children",
+    value: formData.children,
+    onChange: e => updateForm("children", e.target.value),
+    style: {
+      width: "100%",
+      padding: "14px 16px",
+      background: "rgba(255,255,255,0.025)",
+      border: "1px solid rgba(255,255,255,0.06)",
+      borderRadius: 10,
+      color: "#fff",
+      fontFamily: "var(--body)",
+      fontSize: 14,
+      outline: "none",
+      boxSizing: "border-box"
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    placeholder: "Ages (e.g. 3, 7, 14)",
+    value: formData.ages,
+    onChange: e => updateForm("ages", e.target.value),
+    style: {
+      width: "100%",
+      padding: "14px 16px",
+      background: "rgba(255,255,255,0.025)",
+      border: "1px solid rgba(255,255,255,0.06)",
+      borderRadius: 10,
+      color: "#fff",
+      fontFamily: "var(--body)",
+      fontSize: 14,
+      outline: "none",
+      boxSizing: "border-box"
+    }
+  })), /*#__PURE__*/React.createElement("select", {
+    value: formData.session,
+    onChange: e => updateForm("session", e.target.value),
+    style: {
+      width: "100%",
+      padding: "14px 16px",
+      background: "rgba(255,255,255,0.025)",
+      border: "1px solid rgba(255,255,255,0.06)",
+      borderRadius: 10,
+      color: formData.session ? "#fff" : "rgba(255,255,255,0.35)",
+      fontFamily: "var(--body)",
+      fontSize: 14,
+      marginBottom: 10,
+      outline: "none",
+      boxSizing: "border-box"
+    }
+  }, /*#__PURE__*/React.createElement("option", {
+    value: ""
+  }, "Session type"), /*#__PURE__*/React.createElement("option", null, "Remote (Family Cybersecurity)"), /*#__PURE__*/React.createElement("option", null, "In-Home (MD/DC/VA)"), /*#__PURE__*/React.createElement("option", null, "Web Development Project"), /*#__PURE__*/React.createElement("option", null, "Web Development + Security Bundle")), /*#__PURE__*/React.createElement("select", {
+    value: formData.concern,
+    onChange: e => updateForm("concern", e.target.value),
+    style: {
+      width: "100%",
+      padding: "14px 16px",
+      background: "rgba(255,255,255,0.025)",
+      border: "1px solid rgba(255,255,255,0.06)",
+      borderRadius: 10,
+      color: formData.concern ? "#fff" : "rgba(255,255,255,0.35)",
+      fontFamily: "var(--body)",
+      fontSize: 14,
+      marginBottom: 10,
+      outline: "none",
+      boxSizing: "border-box"
+    }
+  }, /*#__PURE__*/React.createElement("option", {
+    value: ""
+  }, "What concerns you most?"), /*#__PURE__*/React.createElement("option", null, "Explicit content / pornography"), /*#__PURE__*/React.createElement("option", null, "Online predators"), /*#__PURE__*/React.createElement("option", null, "Cyberbullying"), /*#__PURE__*/React.createElement("option", null, "Screen time / addiction"), /*#__PURE__*/React.createElement("option", null, "Data privacy for my kids"), /*#__PURE__*/React.createElement("option", null, "All of the above")), /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "flex",
+      gap: 8,
+      marginTop: 8,
+      marginBottom: 20,
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    style: {
+      marginTop: 3,
+      accentColor: "#00C896"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "rgba(255,255,255,0.2)",
+      lineHeight: 1.5
+    }
+  }, "I understand CyberVine does not store my data and will not access my devices after setup.")), /*#__PURE__*/React.createElement("button", {
+    className: "cta-btn",
+    disabled: submitting || !formData.name || !formData.email || !formData.phone,
+    onClick: handleSubmit,
+    style: {
+      width: "100%",
+      background: !formData.name || !formData.email || !formData.phone ? "rgba(0,200,150,0.3)" : "#00C896",
+      color: "#03060A",
+      border: "none",
+      borderRadius: 10,
+      padding: "16px",
+      fontFamily: "var(--heading)",
+      fontSize: 16,
+      fontWeight: 700,
+      cursor: !formData.name || !formData.email || !formData.phone ? "not-allowed" : "pointer",
+      transition: "background 0.3s"
+    }
+  }, submitting ? "Sending..." : "Book My Session")) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      padding: "24px 0"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 56,
+      height: 56,
+      borderRadius: "50%",
+      background: "rgba(0,200,150,0.1)",
+      border: "2px solid rgba(0,200,150,0.2)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      margin: "0 auto 20px",
+      fontSize: 28
+    }
+  }, "\u2713"), /*#__PURE__*/React.createElement("h3", {
+    style: {
+      fontFamily: "var(--heading)",
+      fontSize: 22,
+      fontWeight: 800,
+      color: "#fff",
+      marginBottom: 8
+    }
+  }, "You made the right call."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 14,
+      color: "rgba(255,255,255,0.35)",
+      lineHeight: 1.7
+    }
+  }, "We'll contact you within 24 hours to schedule your session."), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setShowModal(false);
+      setSubmitted(false);
+    },
+    style: {
+      marginTop: 24,
+      background: "rgba(0,200,150,0.08)",
+      color: "#00C896",
+      border: "1px solid rgba(0,200,150,0.15)",
+      borderRadius: 10,
+      padding: "12px 28px",
+      fontFamily: "var(--heading)",
+      fontSize: 14,
+      fontWeight: 600,
+      cursor: "pointer"
+    }
+  }, "Close")))));
+}
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(CyberVineUltimate));
+
+</script>
+</body>
+</html>
